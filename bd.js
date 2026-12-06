@@ -101,6 +101,9 @@ const BD = (() => {
       return tx("consultas", "readwrite", (l) => pedido(l.consultas.add({ ...k, atualizada_em: agora() })));
     },
 
+    /* ---------- apagar tudo (a app não guarda histórico) */
+    apagarTudo: () => tx(["doentes", "consultas"], "readwrite", (l) => { l.doentes.clear(); l.consultas.clear(); }),
+
     /* ---------- RGPD: exportar / apagar */
     async exportarDoente(did) {
       const d = await this.doente(did);

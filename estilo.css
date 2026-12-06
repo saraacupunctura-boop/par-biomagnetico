@@ -6,13 +6,13 @@ body { margin:0; font-family:-apple-system, "Helvetica Neue", sans-serif; font-s
        padding-bottom:env(safe-area-inset-bottom); }
 #topo { position:sticky; top:0; z-index:5; display:flex; justify-content:space-between; align-items:center;
         padding:calc(10px + env(safe-area-inset-top)) 14px 10px; background:var(--azul); color:#fff; }
-#topo a { color:#fff; text-decoration:none; font-weight:700; }
-#estado-gravacao { font-size:13px; opacity:.9; }
-#contexto { padding:6px 14px; background:#e8eef5; font-size:14px; }
+#topo a { color:#fff; text-decoration:none; font-weight:600; letter-spacing:.2px; }
+#estado-gravacao { display:none; }
+#contexto { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 14px; background:#e8eef5; font-size:15px; }
 #contexto:empty { display:none; }
-#contexto a { color:var(--azul); }
-#app { padding:12px 14px 90px; max-width:900px; margin:0 auto; }
-#rodape { font-size:12px; color:#555; padding:8px 14px 20px; border-top:1px solid var(--borda); text-align:center; }
+#contexto a { color:var(--verm); text-decoration:none; font-size:14px; white-space:nowrap; }
+#app { padding:16px 16px 100px; max-width:760px; margin:0 auto; }
+#rodape { font-size:12px; color:#9ca3af; padding:8px 14px 20px; text-align:center; }
 h1 { font-size:22px; margin:6px 0 10px; } h2 { font-size:19px; margin:18px 0 8px; } h3 { font-size:17px; margin:14px 0 6px; }
 button, .botao { font:inherit; font-size:16px; padding:10px 14px; min-height:44px; border:1px solid var(--azul); background:#fff;
   color:var(--azul); border-radius:10px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
@@ -39,9 +39,15 @@ input[type=text], input[type=date], input[type=search], input[type=number], text
 .grelha { display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:6px; }
 .grelha .opcao { margin:0; }
 
-/* Lista de doentes / sessões */
-.lista a.item, .lista div.item { display:block; padding:12px; border-bottom:1px solid var(--borda); color:#111; text-decoration:none; }
-.lista .sub { color:#6b7280; font-size:14px; }
+/* Início (novo doente) e último passo */
+.inicio { display:flex; flex-direction:column; gap:14px; padding-top:8vh; }
+.inicio h1 { font-size:26px; margin:0 0 4px; }
+.inicio button.prim { min-height:50px; font-size:18px; }
+.inicio .fonte input { margin-top:4px; }
+.discreto { align-self:center; color:#6b7280; font-size:13px; text-decoration:none; margin-top:18px; }
+.acoes-fim { display:flex; flex-direction:column; gap:12px; margin-bottom:18px; }
+.acoes-fim button { width:100%; min-height:50px; }
+.acoes-fim .perigo { margin-top:10px; }
 
 /* Etapas: seletor em cima e navegação fixa em baixo */
 .navetapa { position:fixed; left:0; right:0; bottom:0; z-index:5; display:flex; gap:8px; padding:8px 12px calc(8px + env(safe-area-inset-bottom));
@@ -76,7 +82,6 @@ select#sel-etapa { font-weight:600; }
 .painel-corpo { overflow:auto; padding:10px 12px 40px; -webkit-overflow-scrolling:touch; }
 #painel-img { width:100%; border:1px solid var(--borda); border-radius:6px; }
 
-.cmp > div { margin-bottom:10px; }
 
 /* ---------------- Impressão (PDF A4 a preto e branco) ---------------- */
 @media print {
@@ -98,3 +103,4 @@ select#sel-etapa { font-weight:600; }
 .folha .txt { font-size:9.5pt; white-space:pre-wrap; }
 .folha .mini { width:230px; filter:grayscale(1); border:1px solid #000; }
 .folha tr, .folha .bloco { break-inside:avoid; }
+.folha { overflow-x:auto; }

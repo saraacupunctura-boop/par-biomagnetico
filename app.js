@@ -1,10 +1,9 @@
-/* Par Biomagnético — versão telemóvel (funciona sem internet; dados só no telemóvel).
-   Ecrãs (pelo endereço após #):
-     #/                     início: doentes
-     #/definicoes           pacote clínico, cópia de segurança
-     #/doente/ID            ficha do doente e histórico
+/* Par Biomagnético — versão telemóvel (funciona sem internet).
+   Um doente de cada vez: identificar → algoritmo → imprimir/guardar → terminar (apaga tudo).
+   A app não guarda histórico; durante a consulta mantém só uma cópia de trabalho para não perder o trabalho se o iPhone fechar a app.
+     #/                     início: novo doente (ou retoma a consulta em curso)
+     #/definicoes           pacote clínico
      #/consulta/ID/ETAPA    assistente passo a passo
-     #/comparar/A/B         comparar duas sessões
    Toda a decisão é da médica: a app apenas lista, sugere e regista. */
 "use strict";
 
@@ -62,35 +61,25 @@ async function rota() {
   window.scrollTo(0, 0);
   try {
     if (p[0] === "definicoes" || !CAT) return await ecraDefinicoes();
-    if (p[0] === "doente") return await ecraDoente(+p[1]);
     if (p[0] === "consulta") return await ecraConsulta(+p[1], p[2] || "preparacao");
-    if (p[0] === "comparar") return await ecraComparar(+p[1], +p[2]);
     K = null;
     return await ecraInicio();
   } catch (e) { erro(e); }
 }
 
-/* ------------------------------------------------------------------ definições: pacote clínico e cópias */
+/* ------------------------------------------------------------------ pacote clínico */
 async function ecraDefinicoes() {
   const semPacote = !CAT;
   $("#app").innerHTML = `
-    <h1>${semPacote ? "Primeira utilização" : "Definições"}</h1>
-    <div class="cartao"><h3>Pacote clínico</h3>
+    <h1>${semPacote ? "Primeira utilização" : "Pacote clínico"}</h1>
+    <div class="cartao">
       ${semPacote ? `<p>Para começar, importe o ficheiro <b>PacoteClinico_ParBiomagnetico.json</b> (gerado no Mac e enviado por AirDrop).</p>`
         : `<p class="fonte">Pacote de ${esc(CAT.criado_em.replace("T", " "))}, importado em ${esc(CAT.importado_em.replace("T", " "))} · ${CAT.pares.length} pares · ${CAT.atlas.length} diapositivos.</p>
-           <p class="fonte">Para atualizar (depois de mudar o catálogo no Mac), importe o novo pacote. Os doentes e as correções de texto mantêm-se.</p>`}
+           <p class="fonte">Para atualizar (depois de mudar o catálogo no Mac), importe o novo pacote.</p>`}
       <input type="file" id="f-pacote" accept=".json,application/json">
       <div id="prog" class="fonte"></div>
     </div>
-    ${semPacote ? "" : `
-    <div class="cartao"><h3>Cópia de segurança</h3>
-      <p class="fonte">Os registos só existem neste telemóvel. Faça uma cópia regularmente e guarde-a no Mac (AirDrop) ou em Ficheiros.</p>
-      <button class="prim" id="b-copia">Fazer cópia de segurança</button>
-      <h3>Restaurar cópia</h3>
-      <p class="fonte">Junta os registos da cópia aos que já existem (não apaga nada).</p>
-      <input type="file" id="f-copia" accept=".json,application/json">
-    </div>
-    <a class="botao" href="#/">◀ Voltar aos doentes</a>`}`;
+    ${semPacote ? "" : `<a class="botao" href="#/">◀ Voltar</a>`}`;
   $("#f-pacote").onchange = async (e) => {
     try {
       $("#prog").textContent = "A ler o ficheiro…";
@@ -101,126 +90,41 @@ async function ecraDefinicoes() {
       location.hash = "#/"; rota();
     } catch (x) { $("#prog").textContent = ""; erro(x); }
   };
-  if (!semPacote) {
-    $("#b-copia").onclick = async () => descarregar(`CopiaSeguranca_ParBiomagnetico_${BD.hoje()}.json`, await BD.copiaSeguranca());
-    $("#f-copia").onchange = async (e) => {
-      try {
-        const obj = await lerFicheiroJSON(e.target);
-        if (!confirm(`Restaurar a cópia de ${obj.criada_em || "?"} com ${obj.doentes?.length || 0} doentes?`)) return;
-        await BD.restaurarCopia(obj); alert("Cópia restaurada."); location.hash = "#/";
-      } catch (x) { erro(x); }
-    };
-  }
 }
 
-/* ------------------------------------------------------------------ início */
+/* ------------------------------------------------------------------ início: novo doente */
 async function ecraInicio() {
+  // Se ficou uma consulta a meio (ex.: o iPhone fechou a app), retoma-a.
   const ds = await BD.doentes();
-  const ks = await Promise.all(ds.map((d) => BD.consultasDe(d.id)));
-  ds.forEach((d, i) => { d.n = ks[i].length; d.ultima = ks[i].map((k) => k.data).sort().pop(); });
-  ds.sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
+  if (ds.length) {
+    const ks = await BD.consultasDe(ds[0].id);
+    if (ks.length) { location.hash = `#/consulta/${ks[0].id}/${ks[0].etapa_atual || "preparacao"}`; return; }
+    await BD.apagarTudo();
+  }
   $("#app").innerHTML = `
-    <h1>Doentes</h1>
-    <input type="search" id="q" placeholder="Procurar por nome…">
-    <div class="lista" id="lista"></div>
-    <div class="cartao"><h3>Novo doente</h3>
-      <div class="coluna">
-        <input type="text" id="n-nome" placeholder="Nome completo" autocomplete="off">
-        <label class="fonte">Data de nascimento <input type="date" id="n-dn"></label>
-        <input type="text" id="n-cont" placeholder="Contacto (opcional)" autocomplete="off">
-        <button class="prim" id="n-criar">Criar ficha</button>
-      </div>
-    </div>
-    <a class="botao" href="#/definicoes">Definições e cópia de segurança</a>`;
-  const listar = () => {
-    const t = sem($("#q").value);
-    const l = ds.filter((d) => sem(d.nome).includes(t));
-    $("#lista").innerHTML = l.length ? l.map((d) => `<a class="item" href="#/doente/${d.id}"><b>${esc(d.nome)}</b>
-      <div class="sub">${d.data_nascimento ? "Nasc. " + dataPT(d.data_nascimento) + " · " : ""}${d.n} sessões${d.ultima ? " · última " + dataPT(d.ultima) : ""}</div></a>`).join("")
-      : `<p class="fonte">Sem doentes.</p>`;
-  };
-  $("#q").oninput = listar;
-  $("#n-criar").onclick = async () => {
+    <div class="inicio">
+      <h1>Novo doente</h1>
+      <input type="text" id="n-nome" placeholder="Nome" autocomplete="off" autofocus>
+      <label class="fonte">Data de nascimento (opcional) <input type="date" id="n-dn"></label>
+      <button class="prim" id="n-criar">Começar</button>
+      <a class="discreto" href="#/definicoes">Pacote clínico</a>
+    </div>`;
+  const criar = async () => {
     try {
-      const id = await BD.criarDoente({ nome: $("#n-nome").value, data_nascimento: $("#n-dn").value, contacto: $("#n-cont").value, notas: "" });
-      location.hash = "#/doente/" + id;
+      await BD.apagarTudo();
+      const did = await BD.criarDoente({ nome: $("#n-nome").value, data_nascimento: $("#n-dn").value, contacto: "", notas: "" });
+      const kid = await BD.novaConsulta(did, "presencial");
+      location.hash = `#/consulta/${kid}/preparacao`;
     } catch (e) { erro(e); }
   };
-  listar();
-}
-
-/* ------------------------------------------------------------------ ficha do doente + histórico */
-async function ecraDoente(id) {
-  const d = await BD.doente(id);
-  if (!d) { location.hash = "#/"; return; }
-  const ks = (await BD.consultasDe(id)).sort((a, b) => (b.data + b.id).localeCompare(a.data + a.id));
-  $("#contexto").innerHTML = `<a href="#/">Doentes</a> › ${esc(d.nome)}`;
-  $("#app").innerHTML = `
-    <h1>${esc(d.nome)}</h1>
-    <div class="linha"><button class="prim" id="nova-p">Nova consulta presencial</button>
-      <button id="nova-d">Nova consulta à distância</button></div>
-    <h2>Consulta</h2>
-    ${ks.length ? `<div class="lista">${ks.map((k) => `<div class="item">
-        <label class="linha" style="margin:0"><input type="checkbox" class="chk cmp-chk" value="${k.id}">
-          <b>Sessão n.º ${k.n_sessao}</b> · ${dataPT(k.data)} · ${k.modalidade === "distancia" ? "à distância" : "presencial"} · ${k.itens.length} pares</label>
-        <div class="linha"><a class="botao prim" href="#/consulta/${k.id}/preparacao">Abrir</a>
-          <a class="botao" href="#/consulta/${k.id}/pdf">PDF</a>
-          <button class="perigo pequeno" data-apagar="${k.id}" data-n="${k.n_sessao}">Apagar</button></div></div>`).join("")}</div>
-` : `<p class="fonte">Ainda sem consulta.</p>`}
-    <h2>Ficha</h2>
-    <div class="coluna">
-      <input type="text" id="d-nome" value="${esc(d.nome)}">
-      <label class="fonte">Data de nascimento <input type="date" id="d-dn" value="${esc(d.data_nascimento)}"></label>
-      <input type="text" id="d-cont" value="${esc(d.contacto)}" placeholder="Contacto">
-      <textarea id="d-notas" rows="2" placeholder="Notas gerais do doente">${esc(d.notas)}</textarea>
-    </div>
-    <div class="coluna" style="margin-top:24px">
-      <button class="perigo" id="apagar-doente">Apagar doente e todos os dados…</button>
-    </div>`;
-  const gravarFicha = async () => {
-    if (!$("#d-nome").value.trim()) return;
-    await BD.gravarDoente({ ...d, nome: $("#d-nome").value.trim(), data_nascimento: $("#d-dn").value, contacto: $("#d-cont").value, notas: $("#d-notas").value });
-  };
-  ["#d-nome", "#d-dn", "#d-cont", "#d-notas"].forEach((q) => ($(q).onchange = () => gravarFicha().catch(erro)));
-  const nova = async (modalidade, copiar) => {
-    const kid = await BD.novaConsulta(id, modalidade, copiar);
-    location.hash = `#/consulta/${kid}/${copiar ? "tratamento" : "preparacao"}`;
-  };
-  $("#nova-p").onclick = () => nova("presencial").catch(erro);
-  $("#nova-d").onclick = () => nova("distancia").catch(erro);
-  $$("[data-dup]").forEach((b) => (b.onclick = () => nova(null, +b.dataset.dup).catch(erro)));
-  $$("[data-apagar]").forEach((b) => (b.onclick = async () => {
-    if (!confirm(`Apagar a sessão n.º ${b.dataset.n}? Esta ação não pode ser desfeita.`)) return;
-    await BD.apagarConsulta(+b.dataset.apagar); rota();
-  }));
-  const bc = $("#comparar");
-  if (bc) bc.onclick = () => {
-    const s = $$(".cmp-chk:checked").map((x) => x.value);
-    if (s.length !== 2) return alert("Assinale exatamente 2 sessões.");
-    location.hash = `#/comparar/${s[1]}/${s[0]}`;
-  };
-  $("#apagar-doente").onclick = async () => {
-    if (!confirm(`Apagar ${d.nome} e todas as consultas? Esta ação não pode ser desfeita.`)) return;
-    await BD.apagarDoente(id); alert("Dados apagados."); location.hash = "#/";
-  };
-}
-
-/* ------------------------------------------------------------------ comparar sessões */
-async function ecraComparar(a, b) {
-  const [ka, kb] = [await BD.consulta(a), await BD.consulta(b)];
-  const r = Regras.comparar(ka, kb);
-  const lista = (xs) => xs.length ? `<ul>${xs.map((i) => `<li><span class="neg">${esc(i.ponto_negativo)}</span> – <span class="pos">${esc(i.ponto_positivo)}</span><br><span class="fonte">${esc(i.agente)}</span></li>`).join("")}</ul>` : "<p class='fonte'>—</p>";
-  $("#contexto").innerHTML = `<a href="#/doente/${ka.doente_id}">Voltar à ficha</a>`;
-  $("#app").innerHTML = `<h1>Comparar sessões</h1><div class="cmp">
-    <div class="cartao"><h3>Só na sessão n.º ${ka.n_sessao} (${dataPT(ka.data)})</h3>${lista(r.so_a)}</div>
-    <div class="cartao"><h3>Em ambas</h3>${lista(r.comuns)}</div>
-    <div class="cartao"><h3>Só na sessão n.º ${kb.n_sessao} (${dataPT(kb.data)})</h3>${lista(r.so_b)}</div></div>`;
+  $("#n-criar").onclick = criar;
+  $("#n-nome").onkeydown = (e) => { if (e.key === "Enter") criar(); };
 }
 
 /* ------------------------------------------------------------------ consulta */
 function etapasConsulta() {
   return [{ id: "preparacao", titulo: "Preparação e contraindicações" }, ...CAT.protocolo.etapas,
-          { id: "tratamento", titulo: "Tratamento final" }, { id: "pdf", titulo: "PDF / imprimir" }];
+          { id: "tratamento", titulo: "Tratamento final" }, { id: "pdf", titulo: "Folha final" }];
 }
 function paresDaEtapa(et) { return CAT.pares.filter((p) => Object.entries(et.filtro || {}).every(([k, v]) => p[k] === v)); }
 function sufixoEtapa(e) {   // regulares: regiões; outras etapas de pares: total do catálogo
@@ -248,14 +152,30 @@ function parParaItem(p, etapa) {
 }
 function rotuloContexto() { const a = $('#contexto a[data-trat]'); if (a) a.textContent = `Tratamento (${K.itens.length})`; }
 
+/* Apaga o doente e a consulta e volta ao início (para o doente seguinte). */
+async function terminarSessao(pergunta) {
+  if (!confirm(pergunta)) return;
+  clearTimeout(tGravar);
+  K = null;
+  try { await BD.apagarTudo(); } catch (e) { return erro(e); }
+  $("#estado-gravacao").textContent = "";
+  location.hash = "#/";
+  rota();
+}
+
 async function ecraConsulta(id, etapaId) {
-  if (!K || K.id !== id) { K = await BD.consulta(id); K.doente = await BD.doente(K.doente_id); filtroTexto = ""; }
+  if (!K || K.id !== id) {
+    K = await BD.consulta(id);
+    if (!K) { location.hash = "#/"; return; }
+    K.doente = await BD.doente(K.doente_id); filtroTexto = "";
+  }
   const etapas = etapasConsulta();
   const i = Math.max(0, etapas.findIndex((e) => e.id === etapaId));
   const et = etapas[i];
   if (K.etapa_atual !== et.id) { K.etapa_atual = et.id; gravar(); }
-  $("#contexto").innerHTML = `<a href="#/doente/${K.doente_id}">${esc(K.doente.nome)}</a> · sessão n.º ${K.n_sessao} · ${dataPT(K.data)}
-    ${K.modalidade === "distancia" ? " · <b>à distância</b>" : ""} · <a data-trat href="#/consulta/${id}/tratamento">Tratamento (${K.itens.length})</a>`;
+  $("#contexto").innerHTML = `<span><b>${esc(K.doente.nome)}</b>${K.doente.data_nascimento ? " · " + dataPT(K.doente.data_nascimento) : ""}${K.modalidade === "distancia" ? " · à distância" : ""}</span>
+    <a href="#/" id="cancelar">Cancelar</a>`;
+  $("#cancelar").onclick = (ev) => { ev.preventDefault(); terminarSessao("Cancelar e apagar os dados deste doente?"); };
   const n = (e) => K.itens.filter((x) => x.etapa === e.id).length;
   $("#app").innerHTML = `
     <select id="sel-etapa" class="nao-imprimir">${etapas.map((e, j) => `<option value="${e.id}" ${j === i ? "selected" : ""}>${j}. ${esc(e.titulo)}${esc(sufixoEtapa(e))}${n(e) ? ` — ${n(e)} ✓` : ""}</option>`).join("")}</select>
@@ -264,18 +184,9 @@ async function ecraConsulta(id, etapaId) {
     <div id="conteudo"></div>
     <nav class="navetapa">
       ${i > 0 ? `<a class="botao" href="#/consulta/${id}/${etapas[i - 1].id}">◀ Anterior</a>` : "<span></span>"}
-      ${i < etapas.length - 1 ? `<a class="botao prim" href="#/consulta/${id}/${etapas[i + 1].id}">Seguinte ▶</a>` : `<a class="botao prim" id="terminar" href="#/">✔ Terminar e apagar</a>`}
+      ${i < etapas.length - 1 ? `<a class="botao prim" href="#/consulta/${id}/${etapas[i + 1].id}">Seguinte ▶</a>` : "<span></span>"}
     </nav>`;
   $("#sel-etapa").onchange = (e) => (location.hash = `#/consulta/${id}/${e.target.value}`);
-  if ($("#terminar")) $("#terminar").onclick = async (ev) => {
-    ev.preventDefault();
-    if (!confirm(`Já imprimiu ou enviou a folha?\n\nVai APAGAR ${K.doente.nome} e todos os dados desta consulta da app. Não pode ser desfeito.`)) return;
-    clearTimeout(tGravar);
-    const did = K.doente_id; K = null;
-    try { await BD.apagarDoente(did); } catch (e) { return erro(e); }
-    $("#estado-gravacao").textContent = "";
-    location.hash = "#/";
-  };
   const c = $("#conteudo");
   if (et.id === "preparacao") return passoPreparacao(c);
   if (et.id === "tratamento") return passoTratamento(c);
@@ -504,17 +415,18 @@ function passoTratamento(c) {
 async function passoPDF(c) {
   await gravarJa();
   c.innerHTML = `
-    <div class="nao-imprimir">
+    <div class="nao-imprimir acoes-fim">
+      <button class="prim" id="imprimir">Imprimir / guardar PDF</button>
+      <button id="partilhar">Guardar ou enviar ficheiro</button>
       <label class="opcao"><input type="checkbox" class="chk" id="mini"> incluir miniatura dos diapositivos</label>
-      <button class="prim" id="imprimir" style="width:100%">Imprimir / guardar PDF</button>
-      <button id="partilhar" style="width:100%;margin-top:8px">Partilhar folha (se o botão acima não abrir nada)</button>
-      <p class="fonte">No iPhone: na janela de impressão, afaste dois dedos sobre a pré-visualização (ou toque em Partilhar) e escolha "Guardar em Ficheiros". Se nada abrir (acontece na app do ecrã principal), use "Partilhar folha": escolha "Guardar em Ficheiros", abra o ficheiro no Safari e imprima a partir daí.</p>
+      <button class="perigo" id="terminar">Terminar e começar novo doente</button>
     </div>
     <div id="folha" class="folha"></div>`;
   const desenhar = async () => ($("#folha").innerHTML = await htmlFolha($("#mini").checked));
   $("#mini").onchange = desenhar;
-  $("#imprimir").onclick = () => { try { window.print(); } catch (e) { alert("Não foi possível imprimir aqui. Use «Partilhar folha»."); } };
+  $("#imprimir").onclick = () => { try { window.print(); } catch (e) { alert("Não foi possível imprimir aqui. Use «Guardar ou enviar ficheiro»."); } };
   $("#partilhar").onclick = partilharFolha;
+  $("#terminar").onclick = () => terminarSessao("Terminar? Os dados deste doente serão apagados da app.\n\nJá imprimiu ou guardou a folha?");
   await desenhar();
 }
 
