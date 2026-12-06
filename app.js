@@ -159,31 +159,29 @@ async function ecraDoente(id) {
     <h1>${esc(d.nome)}</h1>
     <div class="linha"><button class="prim" id="nova-p">Nova consulta presencial</button>
       <button id="nova-d">Nova consulta à distância</button></div>
-    <h2>Histórico</h2>
+    <h2>Consulta</h2>
     ${ks.length ? `<div class="lista">${ks.map((k) => `<div class="item">
         <label class="linha" style="margin:0"><input type="checkbox" class="chk cmp-chk" value="${k.id}">
           <b>Sessão n.º ${k.n_sessao}</b> · ${dataPT(k.data)} · ${k.modalidade === "distancia" ? "à distância" : "presencial"} · ${k.itens.length} pares</label>
         <div class="linha"><a class="botao prim" href="#/consulta/${k.id}/preparacao">Abrir</a>
           <a class="botao" href="#/consulta/${k.id}/pdf">PDF</a>
-          <button data-dup="${k.id}">Duplicar</button>
           <button class="perigo pequeno" data-apagar="${k.id}" data-n="${k.n_sessao}">Apagar</button></div></div>`).join("")}</div>
-      <button id="comparar">Comparar as 2 sessões assinaladas</button>` : `<p class="fonte">Ainda sem consultas.</p>`}
+` : `<p class="fonte">Ainda sem consulta.</p>`}
     <h2>Ficha</h2>
     <div class="coluna">
       <input type="text" id="d-nome" value="${esc(d.nome)}">
       <label class="fonte">Data de nascimento <input type="date" id="d-dn" value="${esc(d.data_nascimento)}"></label>
       <input type="text" id="d-cont" value="${esc(d.contacto)}" placeholder="Contacto">
       <textarea id="d-notas" rows="2" placeholder="Notas gerais do doente">${esc(d.notas)}</textarea>
-      <button id="d-gravar">Gravar ficha</button>
     </div>
     <div class="coluna" style="margin-top:24px">
       <button class="perigo" id="apagar-doente">Apagar doente e todos os dados…</button>
     </div>`;
-  $("#d-gravar").onclick = async () => {
-    if (!$("#d-nome").value.trim()) return alert("O nome é obrigatório.");
+  const gravarFicha = async () => {
+    if (!$("#d-nome").value.trim()) return;
     await BD.gravarDoente({ ...d, nome: $("#d-nome").value.trim(), data_nascimento: $("#d-dn").value, contacto: $("#d-cont").value, notas: $("#d-notas").value });
-    rota();
   };
+  ["#d-nome", "#d-dn", "#d-cont", "#d-notas"].forEach((q) => ($(q).onchange = () => gravarFicha().catch(erro)));
   const nova = async (modalidade, copiar) => {
     const kid = await BD.novaConsulta(id, modalidade, copiar);
     location.hash = `#/consulta/${kid}/${copiar ? "tratamento" : "preparacao"}`;
@@ -266,10 +264,18 @@ async function ecraConsulta(id, etapaId) {
     <div id="conteudo"></div>
     <nav class="navetapa">
       ${i > 0 ? `<a class="botao" href="#/consulta/${id}/${etapas[i - 1].id}">◀ Anterior</a>` : "<span></span>"}
-      ${i < etapas.length - 1 ? `<a class="botao prim" href="#/consulta/${id}/${etapas[i + 1].id}">Seguinte ▶</a>` : `<a class="botao prim" id="terminar" href="#/doente/${K.doente_id}">✔ Terminar consulta</a>`}
+      ${i < etapas.length - 1 ? `<a class="botao prim" href="#/consulta/${id}/${etapas[i + 1].id}">Seguinte ▶</a>` : `<a class="botao prim" id="terminar" href="#/">✔ Terminar e apagar</a>`}
     </nav>`;
   $("#sel-etapa").onchange = (e) => (location.hash = `#/consulta/${id}/${e.target.value}`);
-  if ($("#terminar")) $("#terminar").onclick = async () => { await gravarJa(); };
+  if ($("#terminar")) $("#terminar").onclick = async (ev) => {
+    ev.preventDefault();
+    if (!confirm(`Já imprimiu ou enviou a folha?\n\nVai APAGAR ${K.doente.nome} e todos os dados desta consulta da app. Não pode ser desfeito.`)) return;
+    clearTimeout(tGravar);
+    const did = K.doente_id; K = null;
+    try { await BD.apagarDoente(did); } catch (e) { return erro(e); }
+    $("#estado-gravacao").textContent = "";
+    location.hash = "#/";
+  };
   const c = $("#conteudo");
   if (et.id === "preparacao") return passoPreparacao(c);
   if (et.id === "tratamento") return passoTratamento(c);
