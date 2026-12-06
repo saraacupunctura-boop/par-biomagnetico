@@ -271,9 +271,10 @@ async function ecraConsulta(id, etapaId) {
     <div id="conteudo"></div>
     <nav class="navetapa">
       ${i > 0 ? `<a class="botao" href="#/consulta/${id}/${etapas[i - 1].id}">◀ Anterior</a>` : "<span></span>"}
-      ${i < etapas.length - 1 ? `<a class="botao prim" href="#/consulta/${id}/${etapas[i + 1].id}">Seguinte ▶</a>` : "<span></span>"}
+      ${i < etapas.length - 1 ? `<a class="botao prim" href="#/consulta/${id}/${etapas[i + 1].id}">Seguinte ▶</a>` : `<a class="botao prim" id="terminar" href="#/doente/${K.doente_id}">✔ Terminar consulta</a>`}
     </nav>`;
   $("#sel-etapa").onchange = (e) => (location.hash = `#/consulta/${id}/${e.target.value}`);
+  if ($("#terminar")) $("#terminar").onclick = async () => { await gravarJa(); };
   const c = $("#conteudo");
   if (et.id === "preparacao") return passoPreparacao(c);
   if (et.id === "tratamento") return passoTratamento(c);
@@ -505,13 +506,28 @@ async function passoPDF(c) {
     <div class="nao-imprimir">
       <label class="opcao"><input type="checkbox" class="chk" id="mini"> incluir miniatura dos diapositivos</label>
       <button class="prim" id="imprimir" style="width:100%">Imprimir / guardar PDF</button>
-      <p class="fonte">No iPhone: na janela de impressão, afaste dois dedos sobre a pré-visualização (ou toque em Partilhar) e escolha "Guardar em Ficheiros".</p>
+      <button id="partilhar" style="width:100%;margin-top:8px">Partilhar folha (se o botão acima não abrir nada)</button>
+      <p class="fonte">No iPhone: na janela de impressão, afaste dois dedos sobre a pré-visualização (ou toque em Partilhar) e escolha "Guardar em Ficheiros". Se nada abrir (acontece na app do ecrã principal), use "Partilhar folha": escolha "Guardar em Ficheiros", abra o ficheiro no Safari e imprima a partir daí.</p>
     </div>
     <div id="folha" class="folha"></div>`;
   const desenhar = async () => ($("#folha").innerHTML = await htmlFolha($("#mini").checked));
   $("#mini").onchange = desenhar;
-  $("#imprimir").onclick = () => window.print();
+  $("#imprimir").onclick = () => { try { window.print(); } catch (e) { alert("Não foi possível imprimir aqui. Use «Partilhar folha»."); } };
+  $("#partilhar").onclick = partilharFolha;
   await desenhar();
+}
+
+/* Folha autónoma (HTML) para partilhar/guardar; abre e imprime-se no Safari. */
+async function partilharFolha() {
+  try {
+    const corpo = await htmlFolha(false);
+    const css = "body{font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:10pt;margin:12px;color:#000}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:3pt;vertical-align:top;font-size:9pt;text-align:left}th{background:#e6e6e6}h1{font-size:14pt}h2{font-size:11pt;border-bottom:1px solid #000;margin:10pt 0 3pt}.bloco{break-inside:avoid}.txt{white-space:pre-wrap}@page{size:A4;margin:14mm}";
+    const html = `<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Par Biomagnético</title><style>${css}</style></head><body>${corpo}</body></html>`;
+    const nome = `Tratamento_${(K.doente.nome || "doente").replace(/[^\p{L}\p{N}]+/gu, "_")}_${K.data}.html`;
+    const ficheiro = new File([html], nome, { type: "text/html" });
+    if (navigator.canShare && navigator.canShare({ files: [ficheiro] })) { await navigator.share({ files: [ficheiro], title: nome }); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(ficheiro); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { if (e && e.name !== "AbortError") erro(e); }
 }
 
 async function htmlFolha(miniaturas) {
