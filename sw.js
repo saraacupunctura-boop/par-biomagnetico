@@ -1,7 +1,7 @@
 /* Guarda os ficheiros da app no telemóvel para funcionar SEM internet (domicílios).
    Só guarda o "esqueleto" da app; os dados clínicos e dos doentes estão no IndexedDB.
    Ao publicar uma versão nova, aumente o número da VERSAO. */
-const VERSAO = "pb-v3";
+const VERSAO = "pb-v4";
 const FICHEIROS = ["./", "index.html", "app.js", "bd.js", "regras.js", "estilo.css", "manifest.webmanifest", "icone-180.png", "icone-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -14,7 +14,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then((r) => { const copia = r.clone(); caches.open(VERSAO).then((c) => c.put(e.request, copia)); return r; })
+    fetch(e.request, { cache: "reload" }).then((r) => { const copia = r.clone(); caches.open(VERSAO).then((c) => c.put(e.request, copia)); return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match("index.html")))
   );
 });
