@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Par Biomagnético</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Par Biomagnético">
+<meta name="theme-color" content="#1f4e79">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header id="topo">
+  <a href="#/" class="marca">Par Biomagnético</a>
+  <span id="estado-gravacao"></span>
+</header>
+<div id="contexto"></div>
+<main id="app"><p class="fonte">A carregar…</p></main>
+
+<!-- Diapositivo do Atlas em ecrã inteiro -->
+<div id="painel" hidden>
+  <div class="painel-topo">
+    <button id="painel-ant" aria-label="Anterior">◀</button>
+    <b id="painel-titulo"></b>
+    <button id="painel-seg" aria-label="Seguinte">▶</button>
+    <button id="painel-fechar" class="prim">Fechar</button>
+  </div>
+  <div class="painel-corpo">
+    <img id="painel-img" alt="Diapositivo do Atlas">
+    <div class="linha"><b>Texto do Atlas</b> <span id="painel-selo"></span>
+      <button id="painel-editar" class="pequeno">corrigir texto</button></div>
+    <div id="painel-txt" class="texto-doente"></div>
+    <div id="painel-edicao" hidden>
+      <textarea id="painel-area" rows="12"></textarea>
+      <label class="linha"><input type="checkbox" id="painel-revisto" class="chk"> revisto por mim</label>
+      <button id="painel-guardar" class="prim">Guardar texto</button>
+    </div>
+  </div>
+</div>
+
+<footer id="rodape">Apoio ao raciocínio clínico; a decisão é da médica. · Dados guardados só neste telemóvel.</footer>
+<script src="regras.js"></script>
+<script src="bd.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

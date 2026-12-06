@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="pt-PT"><head><meta charset="utf-8"><title>Testes das regras</title></head>
+<body style="font-family:sans-serif">
+<h1>Testes das regras do protocolo (versão telemóvel)</h1>
+<p>Estes testes não precisam do pacote clínico: usam as regras com valores do protocolo (2 negativos por positivo; rins Dto/Esq).</p>
+<ul id="r"></ul>
+<script src="regras.js"></script>
+<script>
+const R = { negativos_por_positivo_max: 2, positivos_por_negativo_max: 1 };
+const PROT = { regras_polaridade: R, etapas: [{ id: "tumoral", drenagem: { positivo_opcoes: ["Rim Dto", "Rim Esq"], reaproveitar_positivo_no_rim: true } }] };
+const it = (n, p) => ({ ponto_negativo: n, ponto_positivo: p });
+let falhas = 0;
+function t(nome, f) { let ok; try { ok = f(); } catch (e) { ok = false; } if (!ok) falhas++;
+  document.getElementById("r").insertAdjacentHTML("beforeend", `<li style="color:${ok ? "green" : "red"}">${ok ? "OK" : "FALHOU"} — ${nome}</li>`); }
+t("positivo partilhado por 2 negativos", () => { const p = Regras.planoImans([it("X1", "Rim Dto"), it("X2", "Rim dto")], R); return p.n_positivos === 1 && p.total === 3; });
+t("positivo não serve 3 negativos", () => Regras.planoImans([it("A", "Rim Dto"), it("B", "Rim Dto"), it("C", "Rim Dto")], R).n_positivos === 2);
+t("negativo nunca partilhado", () => { const p = Regras.planoImans([it("X3", "Rim Dto"), it("X3", "Rim Esq")], R); return p.n_negativos === 2 && p.n_positivos === 2; });
+t("pontos diferentes não partilham", () => Regras.planoImans([it("A", "X6"), it("B", "X3")], R).n_positivos === 2);
+t("drenagem: negativo no local, positivo no rim", () => { const r = Regras.sugerirDrenagem("Achado", "X8", "Rim Dto", [], PROT); return r.item.ponto_negativo === "X8" && r.item.ponto_positivo === "Rim Dto" && r.reaproveitar_item === null; });
+t("drenagem reaproveita positivo no rim", () => Regras.sugerirDrenagem("Achado", "X7", "Rim Esq", [it("X6", "Rim Esq")], PROT).reaproveitar_item === 0);
+t("drenagem não reaproveita positivo cheio", () => Regras.sugerirDrenagem("Achado", "x", "Rim Dto", [it("A", "Rim Dto"), it("B", "Rim Dto")], PROT).reaproveitar_item === null);
+t("rim inválido dá erro", () => { try { Regras.sugerirDrenagem("Achado", "x", "X3", [], PROT); return false; } catch (e) { return true; } });
+t("comparar sessões", () => { const c = Regras.comparar({ itens: [it("X1", "Rim Dto"), it("X4", "X5")] }, { itens: [it("x1", "Rim dto"), it("X6", "X3")] });
+  return c.comuns.length === 1 && c.so_a[0].ponto_negativo === "X4" && c.so_b[0].ponto_negativo === "X6"; });
+t("diapositivo → página do Atlas", () => Regras.paginaAtlas(1) === 3 && Regras.paginaAtlas(4) === 4 && Regras.paginaAtlas(433) === 219);
+document.title = falhas ? `FALHAS: ${falhas}` : "TODOS OK";
+document.body.insertAdjacentHTML("beforeend", `<h2>${falhas ? falhas + " falhas" : "Todos os testes passaram"}</h2>`);
+</script></body></html>
