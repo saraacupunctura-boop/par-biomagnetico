@@ -176,7 +176,7 @@ async function ecraDoente(id) {
       <textarea id="d-notas" rows="2" placeholder="Notas gerais do doente">${esc(d.notas)}</textarea>
       <button id="d-gravar">Gravar ficha</button>
     </div>
-    <h2>Dados do doente (RGPD)</h2>
+    <h2>Dados do doente</h2>
     <div class="coluna">
       <button id="exportar">Exportar todos os dados deste doente</button>
       <button class="perigo" id="apagar-doente">Apagar doente e todos os dados…</button>
@@ -205,9 +205,7 @@ async function ecraDoente(id) {
   };
   $("#exportar").onclick = async () => descarregar(`Doente_${d.nome.replace(/[^\p{L}\p{N}]+/gu, "_")}.json`, await BD.exportarDoente(id));
   $("#apagar-doente").onclick = async () => {
-    const n = prompt(`Para apagar DEFINITIVAMENTE ${d.nome} e todas as consultas, escreva o nome exatamente:`);
-    if (n === null) return;
-    if (n.trim() !== d.nome) return alert("Nome diferente — nada foi apagado.");
+    if (!confirm(`Apagar ${d.nome} e todas as consultas? Esta ação não pode ser desfeita.`)) return;
     await BD.apagarDoente(id); alert("Dados apagados."); location.hash = "#/";
   };
 }

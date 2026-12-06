@@ -1,7 +1,7 @@
 /* Guarda os ficheiros da app no telemóvel para funcionar SEM internet (domicílios).
    Só guarda o "esqueleto" da app; os dados clínicos e dos doentes estão no IndexedDB.
    Ao publicar uma versão nova, aumente o número da VERSAO. */
-const VERSAO = "pb-v2";
+const VERSAO = "pb-v3";
 const FICHEIROS = ["./", "index.html", "app.js", "bd.js", "regras.js", "estilo.css", "manifest.webmanifest", "icone-180.png", "icone-512.png"];
 
 self.addEventListener("install", (e) => {
