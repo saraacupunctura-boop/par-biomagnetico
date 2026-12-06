@@ -1,8 +1,8 @@
 /* Guarda os ficheiros da app no telemóvel para funcionar SEM internet (domicílios).
    Só guarda o "esqueleto" da app; os dados clínicos e dos doentes estão no IndexedDB.
    Ao publicar uma versão nova, aumente o número da VERSAO. */
-const VERSAO = "pb-v7";
-const FICHEIROS = ["./", "index.html", "app.js", "bd.js", "regras.js", "estilo.css", "manifest.webmanifest", "icone-180.png", "icone-512.png"];
+const VERSAO = "pb-v8";
+const FICHEIROS = ["./", "index.html", "app.js", "bd.js", "regras.js", "pdf.js", "estilo.css", "manifest.webmanifest", "icone-180.png", "icone-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(FICHEIROS)).then(() => self.skipWaiting()));

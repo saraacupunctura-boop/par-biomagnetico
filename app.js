@@ -184,9 +184,10 @@ async function ecraConsulta(id, etapaId) {
     <div id="conteudo"></div>
     <nav class="navetapa">
       ${i > 0 ? `<a class="botao" href="#/consulta/${id}/${etapas[i - 1].id}">◀ Anterior</a>` : "<span></span>"}
-      ${i < etapas.length - 1 ? `<a class="botao prim" href="#/consulta/${id}/${etapas[i + 1].id}">Seguinte ▶</a>` : "<span></span>"}
+      ${i < etapas.length - 1 ? `<a class="botao prim" href="#/consulta/${id}/${etapas[i + 1].id}">Seguinte ▶</a>` : `<button class="perigo" id="terminar">Terminar e novo doente</button>`}
     </nav>`;
   $("#sel-etapa").onchange = (e) => (location.hash = `#/consulta/${id}/${e.target.value}`);
+  if ($("#terminar")) $("#terminar").onclick = () => terminarSessao("Terminar? Os dados deste doente serão apagados da app.\n\nJá guardou ou imprimiu o PDF?");
   const c = $("#conteudo");
   if (et.id === "preparacao") return passoPreparacao(c);
   if (et.id === "tratamento") return passoTratamento(c);
@@ -412,32 +413,33 @@ function passoTratamento(c) {
 }
 
 /* ------------------------------------------------------------------ PDF (folha A4 para imprimir / guardar como PDF) */
+let pdfPronto = null;
 async function passoPDF(c) {
   await gravarJa();
   c.innerHTML = `
     <div class="nao-imprimir acoes-fim">
-      <button class="prim" id="imprimir">Imprimir / guardar PDF</button>
-      <button id="partilhar">Guardar ou enviar ficheiro</button>
+      <button class="prim" id="pdf-btn" disabled>A preparar o PDF…</button>
       <label class="opcao"><input type="checkbox" class="chk" id="mini"> incluir miniatura dos diapositivos</label>
-      <button class="perigo" id="terminar">Terminar e começar novo doente</button>
     </div>
     <div id="folha" class="folha"></div>`;
-  const desenhar = async () => ($("#folha").innerHTML = await htmlFolha($("#mini").checked));
+  const desenhar = async () => {
+    pdfPronto = null;
+    $("#pdf-btn").disabled = true; $("#pdf-btn").textContent = "A preparar o PDF…";
+    $("#folha").innerHTML = await htmlFolha($("#mini").checked);
+    try { pdfPronto = await PDFFolha.gerar($("#folha")); } catch (e) { erro(e); return; }
+    $("#pdf-btn").disabled = false; $("#pdf-btn").textContent = "Imprimir / guardar PDF";
+  };
   $("#mini").onchange = desenhar;
-  $("#imprimir").onclick = () => { try { window.print(); } catch (e) { alert("Não foi possível imprimir aqui. Use «Guardar ou enviar ficheiro»."); } };
-  $("#partilhar").onclick = partilharFolha;
-  $("#terminar").onclick = () => terminarSessao("Terminar? Os dados deste doente serão apagados da app.\n\nJá imprimiu ou guardou a folha?");
+  $("#pdf-btn").onclick = partilharPDF;
   await desenhar();
 }
 
-/* Folha autónoma (HTML) para partilhar/guardar; abre e imprime-se no Safari. */
-async function partilharFolha() {
+/* O PDF já está pronto quando se toca no botão (o iPhone exige que a partilha ocorra logo após o toque). */
+async function partilharPDF() {
+  if (!pdfPronto) return;
   try {
-    const corpo = await htmlFolha(false);
-    const css = "body{font-family:-apple-system,Helvetica,Arial,sans-serif;font-size:10pt;margin:12px;color:#000}table{border-collapse:collapse;width:100%}td,th{border:1px solid #000;padding:3pt;vertical-align:top;font-size:9pt;text-align:left}th{background:#e6e6e6}h1{font-size:14pt}h2{font-size:11pt;border-bottom:1px solid #000;margin:10pt 0 3pt}.bloco{break-inside:avoid}.txt{white-space:pre-wrap}@page{size:A4;margin:14mm}";
-    const html = `<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Par Biomagnético</title><style>${css}</style></head><body>${corpo}</body></html>`;
-    const nome = `Tratamento_${(K.doente.nome || "doente").replace(/[^\p{L}\p{N}]+/gu, "_")}_${K.data}.html`;
-    const ficheiro = new File([html], nome, { type: "text/html" });
+    const nome = `Tratamento_${(K.doente.nome || "doente").replace(/[^\p{L}\p{N}]+/gu, "_")}_${K.data}.pdf`;
+    const ficheiro = new File([pdfPronto], nome, { type: "application/pdf" });
     if (navigator.canShare && navigator.canShare({ files: [ficheiro] })) { await navigator.share({ files: [ficheiro], title: nome }); return; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(ficheiro); a.download = nome; document.body.appendChild(a); a.click(); a.remove();
   } catch (e) { if (e && e.name !== "AbortError") erro(e); }

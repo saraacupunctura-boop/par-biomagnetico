@@ -47,12 +47,12 @@ input[type=text], input[type=date], input[type=search], input[type=number], text
 .discreto { align-self:center; color:#6b7280; font-size:13px; text-decoration:none; margin-top:18px; }
 .acoes-fim { display:flex; flex-direction:column; gap:12px; margin-bottom:18px; }
 .acoes-fim button { width:100%; min-height:50px; }
-.acoes-fim .perigo { margin-top:10px; }
 
 /* Etapas: seletor em cima e navegação fixa em baixo */
 .navetapa { position:fixed; left:0; right:0; bottom:0; z-index:5; display:flex; gap:8px; padding:8px 12px calc(8px + env(safe-area-inset-bottom));
   background:#fff; border-top:1px solid var(--borda); }
 .navetapa > * { flex:1; }
+.navetapa button { background:#fff; }
 select#sel-etapa { font-weight:600; }
 
 /* Cartões de pares */
