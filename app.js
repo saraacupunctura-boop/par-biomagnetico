@@ -176,9 +176,7 @@ async function ecraDoente(id) {
       <textarea id="d-notas" rows="2" placeholder="Notas gerais do doente">${esc(d.notas)}</textarea>
       <button id="d-gravar">Gravar ficha</button>
     </div>
-    <h2>Dados do doente</h2>
-    <div class="coluna">
-      <button id="exportar">Exportar todos os dados deste doente</button>
+    <div class="coluna" style="margin-top:24px">
       <button class="perigo" id="apagar-doente">Apagar doente e todos os dados…</button>
     </div>`;
   $("#d-gravar").onclick = async () => {
@@ -203,7 +201,6 @@ async function ecraDoente(id) {
     if (s.length !== 2) return alert("Assinale exatamente 2 sessões.");
     location.hash = `#/comparar/${s[1]}/${s[0]}`;
   };
-  $("#exportar").onclick = async () => descarregar(`Doente_${d.nome.replace(/[^\p{L}\p{N}]+/gu, "_")}.json`, await BD.exportarDoente(id));
   $("#apagar-doente").onclick = async () => {
     if (!confirm(`Apagar ${d.nome} e todas as consultas? Esta ação não pode ser desfeita.`)) return;
     await BD.apagarDoente(id); alert("Dados apagados."); location.hash = "#/";
